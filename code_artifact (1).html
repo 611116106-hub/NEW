@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台羅姓名拉霸機 | Tâi-lô Miâ-jī La-pah-ki</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter 確保台羅附加符號清晰無誤 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 Canvas Confetti 彩帶特效 -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle at top, #fffbeb 0%, #fef3c7 48%, #fde68a 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* 復古街機拉霸機機身 */
+        .slot-cabinet {
+            background: linear-gradient(155deg, #dc2626 0%, #b91c1c 55%, #991b1b 100%);
+            box-shadow: 
+                0 22px 45px -10px rgba(153, 27, 27, 0.5),
+                inset 0 4px 12px rgba(255, 255, 255, 0.45),
+                inset 0 -10px 20px rgba(69, 10, 10, 0.75);
+            border: 6px solid #fbbf24;
+        }
+
+        /* 跑馬燈燈泡閃爍 */
+        @keyframes bulbBlink {
+            0%, 100% { background-color: #fef08a; box-shadow: 0 0 12px #fde047, 0 0 22px #f59e0b; transform: scale(1.06); }
+            50% { background-color: #78350f; box-shadow: none; transform: scale(0.94); }
+        }
+        .bulb-even { animation: bulbBlink 1.2s infinite ease-in-out; }
+        .bulb-odd { animation: bulbBlink 1.2s infinite ease-in-out 0.6s; }
+        .bulb-fast-even { animation: bulbBlink 0.22s infinite ease-in-out; }
+        .bulb-fast-odd { animation: bulbBlink 0.22s infinite ease-in-out 0.11s; }
+
+        /* 三軸滾輪視窗內陰影 */
+        .reel-box {
+            background: linear-gradient(180deg, #cbd5e1 0%, #ffffff 18%, #ffffff 82%, #cbd5e1 100%);
+            box-shadow: 
+                inset 0 14px 18px -6px rgba(15, 23, 42, 0.38),
+                inset 0 -14px 18px -6px rgba(15, 23, 42, 0.38);
+        }
+
+        /* 立體拉霸手把動畫 */
+        .lever-stick {
+            transform-origin: bottom center;
+            transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .lever-pulled {
+            transform: rotateX(68deg) scaleY(0.5);
+        }
+
+        /* 結果彈出與翻轉揭曉動畫 */
+        @keyframes popReveal {
+            0% { transform: scale(0.86); opacity: 0.4; }
+            65% { transform: scale(1.04); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-reveal {
+            animation: popReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #fef3c7; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb { background: #f59e0b; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d97706; }
+    </style>
+</head>
+<body class="text-slate-800 select-none pb-14">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-gradient-to-r from-red-800 via-red-700 to-amber-700 text-white shadow-xl sticky top-0 z-30 border-b-2 border-amber-400">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- 品牌標題 -->
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-300 text-red-900 w-11 h-11 rounded-2xl flex items-center justify-center font-black text-2xl shadow-md transform -rotate-3 border-2 border-white">
+                    🎰
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-black tracking-wide flex items-center gap-2">
+                        台羅姓名拉霸機
+                        <span class="hidden sm:inline-block text-xs font-extrabold bg-amber-300 text-red-950 px-2.5 py-0.5 rounded-full">
+                            Tâi-lô Miâ-jī La-pah-ki
+                        </span>
+                    </h1>
+                    <p class="text-xs text-amber-100 font-medium">不重複抽籤・挑戰認讀翻牌・台語聲調五度曲線・語音領念</p>
+                </div>
+            </div>
+
+            <!-- 右側控制工具列 -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- 人數統計膠囊 -->
+                <div class="flex items-center bg-black/30 backdrop-blur-sm px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold gap-2.5 border border-white/20">
+                    <span>全班：<strong id="statTotal" class="text-amber-300 text-base">30</strong></span>
+                    <span class="opacity-40">|</span>
+                    <span>待抽：<strong id="statRemaining" class="text-emerald-300 text-base">30</strong></span>
+                    <span class="opacity-40">|</span>
+                    <span>已點：<strong id="statDrawn" class="text-rose-200 text-base">0</strong></span>
+                </div>
+
+                <!-- 互動模式切換按鈕 -->
+                <button id="btnModeToggle" onclick="toggleDisplayMode()" class="flex items-center gap-1.5 bg-indigo-900/90 hover:bg-indigo-800 text-amber-200 active:scale-95 transition px-3 py-2 rounded-xl text-xs sm:text-sm font-black border border-indigo-400/50 shadow" title="切換抽中時先隱藏或直接顯示座號與漢字">
+                    <span id="modeIcon">🎯</span>
+                    <span id="modeLabel">挑戰認讀模式</span>
+                </button>
+
+                <!-- 自動朗讀開關 -->
+                <button id="btnAutoSpeak" onclick="toggleAutoSpeak()" class="flex items-center gap-1 bg-white/15 hover:bg-white/25 active:scale-95 transition px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold border border-white/25" title="抽中時是否自動朗讀台羅發音">
+                    <span id="autoSpeakIcon">🗣️</span>
+                    <span class="hidden md:inline">自動念：</span>
+                    <span id="autoSpeakText" class="text-amber-300">開</span>
+                </button>
+
+                <!-- 音效開關 -->
+                <button id="btnSoundToggle" onclick="toggleSound()" class="flex items-center gap-1 bg-white/15 hover:bg-white/25 active:scale-95 transition px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold border border-white/25" title="開啟或關閉拉霸機與聲調音效">
+                    <span id="soundIcon">🔊</span>
+                    <span class="hidden md:inline" id="soundText">音效開</span>
+                </button>
+
+                <!-- 名單管理按鈕 -->
+                <button onclick="toggleRosterModal(true)" class="flex items-center gap-1.5 bg-amber-300 hover:bg-amber-200 text-red-950 active:scale-95 transition px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black shadow-md">
+                    <span>📋</span>
+                    <span>班級名單管理</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="max-w-7xl mx-auto px-4 pt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- 左側/上方：三軸拉霸機與大字揭曉舞台 (佔 7 欄) -->
+        <section class="lg:col-span-7 flex flex-col items-center">
+            
+            <!-- 拉霸機機身 + 右側拉桿容器 -->
+            <div class="relative w-full max-w-2xl flex items-center justify-center">
+                
+                <!-- 機身本體 -->
+                <div class="slot-cabinet w-full rounded-[2.2rem] p-4 sm:p-6 relative z-10">
+                    
+                    <!-- 頂部跑馬燈 -->
+                    <div id="topBulbs" class="flex justify-around items-center mb-3 px-2"></div>
+
+                    <!-- 狀態橫幅 -->
+                    <div class="bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-300 rounded-2xl py-2 px-4 mb-4 text-center shadow-inner border-2 border-amber-500">
+                        <span id="machineStatusBanner" class="text-red-950 font-black text-sm sm:text-lg tracking-wide">
+                            ✨ 按「拉霸抽籤」或空白鍵抽出下一位同學 ✨
+                        </span>
+                    </div>
+
+                    <!-- 三軸同步滾輪視窗 (姓氏軸 | 名一軸 | 名二軸) -->
+                    <div class="bg-amber-500 p-2.5 sm:p-3 rounded-3xl shadow-inner border-2 border-amber-300 relative">
+                        <!-- 中央紅線準星指示 -->
+                        <div class="absolute inset-x-1 top-1/2 -translate-y-1/2 h-24 sm:h-28 border-y-2 border-red-500/40 pointer-events-none z-20 rounded-xl"></div>
+                        <div class="absolute -left-2 top-1/2 -translate-y-1/2 text-amber-200 text-2xl drop-shadow z-20">▶</div>
+                        <div class="absolute -right-2 top-1/2 -translate-y-1/2 text-amber-200 text-2xl drop-shadow z-20">◀</div>
+
+                        <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                            <!-- 第一軸：姓氏 Sènn -->
+                            <div class="reel-box rounded-2xl h-40 sm:h-48 flex flex-col items-center justify-between py-2.5 px-1.5 overflow-hidden border-2 border-slate-400">
+                                <span class="text-[10px] sm:text-xs font-black text-slate-400 tracking-widest uppercase">姓氏 Sènn</span>
+                                <div id="reel0Prev" class="text-slate-300 font-bold text-sm sm:text-lg truncate max-w-full">--</div>
+                                <div id="reel0Curr" class="text-2xl sm:text-4xl md:text-[2.6rem] font-black text-slate-900 tracking-tight truncate max-w-full py-1">
+                                    Tâi
+                                </div>
+                                <div id="reel0Next" class="text-slate-300 font-bold text-sm sm:text-lg truncate max-w-full">--</div>
+                            </div>
+
+                            <!-- 第二軸：名字第一字 Miâ-1 -->
+                            <div class="reel-box rounded-2xl h-40 sm:h-48 flex flex-col items-center justify-between py-2.5 px-1.5 overflow-hidden border-2 border-slate-400">
+                                <span class="text-[10px] sm:text-xs font-black text-slate-400 tracking-widest uppercase">名(一) Miâ</span>
+                                <div id="reel1Prev" class="text-slate-300 font-bold text-sm sm:text-lg truncate max-w-full">--</div>
+                                <div id="reel1Curr" class="text-2xl sm:text-4xl md:text-[2.6rem] font-black text-slate-900 tracking-tight truncate max-w-full py-1">
+                                    lô
+                                </div>
+                                <div id="reel1Next" class="text-slate-300 font-bold text-sm sm:text-lg truncate max-w-full">--</div>
+                            </div>
+
+                            <!-- 第三軸：名字第二字 Miâ-2 -->
+                            <div class="reel-box rounded-2xl h-40 sm:h-48 flex flex-col items-center justify-between py-2.5 px-1.5 overflow-hidden border-2 border-slate-400">
+                                <span class="text-[10px] sm:text-xs font-black text-slate-400 tracking-widest uppercase">名(二) Miâ</span>
+                                <div id="reel2Prev" class="text-slate-300 font-bold text-sm sm:text-lg truncate max-w-full">--</div>
+                                <div id="reel2Curr" class="text-2xl sm:text-4xl md:text-[2.6rem] font-black text-slate-900 tracking-tight truncate max-w-full py-1">
+                                    Miâ
+                                </div>
+                                <div id="reel2Next" class="text-slate-300 font-bold text-sm sm:text-lg truncate max-w-full">--</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 抽中後大字展示與「挑戰認讀揭曉」互動區 -->
+                    <div id="stageResultCard" class="mt-4 bg-[#fffdf7] rounded-3xl p-4 sm:p-5 border-4 border-amber-300 shadow-inner text-center transition-all">
+                        <!-- 初始待機畫面 -->
+                        <div id="stageIdleView" class="py-3">
+                            <div class="text-lg sm:text-xl font-black text-amber-900">準備好點名了嗎？全班共 <span id="idleTotalCount">30</span> 位同學</div>
+                            <p class="text-xs sm:text-sm text-amber-700/80 font-bold mt-1">
+                                目前設定：<span id="idleModeDesc" class="underline decoration-amber-500">挑戰認讀模式（先看台羅猜同學，再揭曉座號與漢字）</span>
+                            </p>
+                        </div>
+
+                        <!-- 抽中同學顯示區 -->
+                        <div id="stageWinnerView" class="hidden space-y-3">
+                            <!-- 超大台羅全名 -->
+                            <div>
+                                <span class="inline-block bg-red-100 text-red-800 text-xs font-black px-3 py-0.5 rounded-full mb-1">
+                                    Tâi-lô 台語羅馬拼音
+                                </span>
+                                <div id="stageTailoFull" class="text-3xl sm:text-5xl font-black text-red-700 tracking-wide">
+                                    Ông Lo̍k-un
+                                </div>
+                            </div>
+
+                            <!-- 挑戰認讀遮罩區 (未揭曉時顯示) -->
+                            <div id="challengeMaskBox" class="pt-1">
+                                <button onclick="revealStudentIdentity()" class="w-full sm:w-auto bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 hover:from-indigo-500 hover:to-blue-500 active:scale-95 text-white font-black text-lg sm:text-xl py-3.5 px-8 rounded-2xl shadow-lg border-2 border-indigo-300 transition flex items-center justify-center gap-2.5 mx-auto cursor-pointer">
+                                    <span class="text-2xl">👁️</span>
+                                    <span>揭曉座號與漢字 (Enter)</span>
+                                </button>
+                                <p class="text-xs text-slate-500 font-bold mt-1.5">請同學先念出上面的台羅拼音，猜猜看是哪一位同學！</p>
+                            </div>
+
+                            <!-- 揭曉後的座號與漢字大字牌 -->
+                            <div id="revealedIdentityBox" class="hidden animate-reveal bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 rounded-2xl py-3 px-5 border-2 border-amber-400 flex flex-wrap items-center justify-center gap-3 sm:gap-5">
+                                <div class="bg-indigo-900 text-amber-300 font-black text-xl sm:text-2xl px-4 py-1.5 rounded-xl shadow">
+                                    <span id="stageSeatNo">01</span> 號
+                                </div>
+                                <div id="stageHanziName" class="text-3xl sm:text-5xl font-black text-slate-900 tracking-widest">
+                                    王洛恩
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 底部跑馬燈 -->
+                    <div id="bottomBulbs" class="flex justify-around items-center mt-3 mb-4 px-2"></div>
+
+                    <!-- 底部主要控制按鈕 -->
+                    <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                        <button id="btnSpin" onclick="startSpin()" class="w-full sm:flex-1 bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 active:translate-y-1 text-white font-black text-xl sm:text-2xl py-4 px-6 rounded-2xl shadow-[0_6px_0_#065f46] active:shadow-[0_2px_0_#065f46] transition-all flex items-center justify-center gap-2.5 cursor-pointer">
+                            <span class="text-2xl sm:text-3xl">🎲</span>
+                            <span id="btnSpinText">拉霸抽籤 (Space)</span>
+                        </button>
+
+                        <button onclick="confirmResetAll()" class="w-full sm:w-auto bg-amber-100 hover:bg-white text-red-950 font-extrabold text-base py-4 px-5 rounded-2xl shadow-[0_5px_0_#b45309] active:translate-y-1 transition-all flex items-center justify-center gap-1.5 cursor-pointer" title="清空已點名紀錄，全部重新開始">
+                            <span>🔄</span>
+                            <span>重新一輪</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 右側立體拉霸手把 -->
+                <div onclick="startSpin()" class="hidden sm:flex flex-col items-center justify-end h-64 w-12 -ml-2 z-0 cursor-pointer group" title="拉動紅色拉霸桿也可以抽籤！">
+                    <div id="leverStick" class="lever-stick flex flex-col items-center">
+                        <div class="w-11 h-11 rounded-full bg-gradient-to-br from-rose-400 via-red-600 to-red-950 shadow-lg border-2 border-amber-300 group-hover:scale-110 transition-transform"></div>
+                        <div class="w-3.5 h-36 bg-gradient-to-r from-slate-300 via-white to-slate-400 border-x border-slate-500"></div>
+                    </div>
+                    <div class="w-8 h-14 bg-gradient-to-b from-amber-400 to-amber-700 rounded-r-xl border-2 border-amber-300 shadow-md"></div>
+                </div>
+            </div>
+
+            <!-- 鍵盤快捷鍵操作說明 -->
+            <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-amber-950/80 font-bold">
+                <span>⌨️ 快捷鍵：</span>
+                <span><kbd class="bg-white px-2 py-0.5 rounded border border-amber-400 shadow-sm">Space</kbd> 拉霸抽籤</span>
+                <span>・</span>
+                <span><kbd class="bg-white px-2 py-0.5 rounded border border-amber-400 shadow-sm">Enter</kbd> 揭曉座號漢字</span>
+                <span>・</span>
+                <span><kbd class="bg-white px-2 py-0.5 rounded border border-amber-400 shadow-sm">R</kbd> 重聽發音</span>
+            </div>
+        </section>
+
+        <!-- 右側/下方：台羅拼讀輔助與五度標音面板 (佔 5 欄) -->
+        <section class="lg:col-span-5 w-full">
+            <div class="bg-[#fffdf9] rounded-[2rem] p-5 sm:p-6 shadow-xl border-4 border-amber-400">
+                <div class="flex items-center justify-between border-b-2 border-amber-100 pb-3 mb-4">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-indigo-900 text-amber-300 text-xs font-black px-2.5 py-1 rounded-lg">拼讀輔助面板</span>
+                        <h2 class="text-lg font-black text-slate-800">台羅音節與聲調解析</h2>
+                    </div>
+                    <span id="drawnOrderBadge" class="hidden bg-red-100 text-red-800 font-black text-xs px-3 py-1 rounded-full">
+                        第 1 位點名
+                    </span>
+                </div>
+
+                <!-- 尚未抽籤時的說明 -->
+                <div id="emptyPhonicsState" class="py-12 text-center space-y-3">
+                    <div class="text-5xl">🎵</div>
+                    <p class="text-lg font-extrabold text-slate-700">等待抽出同學...</p>
+                    <p class="text-sm text-slate-500 max-w-xs mx-auto leading-relaxed">
+                        抽出同學後，這裡會自動拆解「姓氏」與「名字」音節、繪製五度標音聲調曲線，並標示鼻化音與入聲韻尾提示！
+                    </p>
+                </div>
+
+                <!-- 抽中後的詳細台羅分析面板 -->
+                <div id="activePhonicsState" class="hidden space-y-4">
+                    
+                    <!-- 音節與五度聲調曲線卡片區 -->
+                    <div class="bg-gradient-to-br from-amber-50 to-orange-50/70 rounded-2xl p-3.5 border-2 border-amber-200">
+                        <div class="text-xs font-bold text-amber-800 text-center mb-2">
+                            👆 點擊任一音節卡片，可單獨聽該音節聲調音高與發音
+                        </div>
+                        <div id="syllableCardsContainer" class="grid grid-cols-3 gap-2">
+                            <!-- 動態生成 3 張音節 + 五度聲調 SVG 曲線卡 -->
+                        </div>
+                    </div>
+
+                    <!-- 語音朗讀控制按鈕 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button onclick="speakCurrentStudent('normal')" class="bg-indigo-700 hover:bg-indigo-600 active:scale-95 text-white font-black py-3.5 px-4 rounded-2xl shadow-md transition flex items-center justify-center gap-2 text-base cursor-pointer">
+                            <span class="text-xl">🔊</span>
+                            <span>念出完整台羅姓名</span>
+                        </button>
+                        <button onclick="speakCurrentStudent('slow')" class="bg-amber-600 hover:bg-amber-500 active:scale-95 text-white font-black py-3.5 px-4 rounded-2xl shadow-md transition flex items-center justify-center gap-2 text-base cursor-pointer">
+                            <span class="text-xl">🐢</span>
+                            <span>慢速逐字領念</span>
+                        </button>
+                    </div>
+
+                    <!-- 鼻化音、入聲與調值發音小提示 -->
+                    <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between text-xs font-black text-slate-500">
+                            <span>📌 發音重點與聲調提示</span>
+                            <span id="voiceEngineStatus" class="text-[11px] font-bold text-emerald-700">語音引擎就緒</span>
+                        </div>
+                        <div id="phonicsTipsList" class="space-y-1.5 text-sm">
+                            <!-- 動態生成每個音節的調值、鼻化音(nn)與入聲(-p/-t/-k/-h)提醒 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 下方全寬：已點名紀錄區 (佔 12 欄) -->
+        <section class="lg:col-span-12 w-full mt-1">
+            <div class="bg-[#fffdf9] rounded-[2rem] p-5 sm:p-6 shadow-lg border-2 border-amber-300">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-2xl">✅</span>
+                        <h2 class="text-xl font-black text-slate-800">已點名紀錄區（保證不重複）</h2>
+                        <span id="historyCountBadge" class="bg-red-700 text-white text-xs font-black px-3 py-1 rounded-full">0 / 30 人</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 font-bold">
+                        👆 點擊下方任一張已點名卡片，可重新顯示大字並播放台語發音
+                    </p>
+                </div>
+
+                <!-- 空白提示 -->
+                <div id="emptyHistoryMsg" class="text-center py-8 bg-amber-50/70 rounded-2xl border-2 border-dashed border-amber-200 text-slate-400 font-bold">
+                    目前尚無已點名紀錄，請按下「拉霸抽籤」開始點名！
+                </div>
+
+                <!-- 已抽中卡片網格 -->
+                <div id="historyGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">
+                    <!-- 動態渲染 -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 班級名單管理 Modal (支援三欄格式：座號 | 漢字姓名 | 台羅拼音) -->
+    <div id="rosterModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-2xl border-4 border-amber-400 max-h-[92vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">📋</span>
+                    <h3 class="text-xl font-black text-slate-800">班級名單管理（座號 | 漢字 | 台羅拼音）</h3>
+                </div>
+                <button onclick="toggleRosterModal(false)" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center font-black text-slate-600 cursor-pointer">✕</button>
+            </div>
+
+            <div class="my-3 text-xs sm:text-sm text-slate-600 space-y-1 bg-amber-50 p-3 rounded-2xl border border-amber-200">
+                <p class="font-bold text-amber-900">💡 支援直接從 Excel / Google 試算表複製三欄貼上！</p>
+                <p>每行格式為：<code class="bg-white px-1.5 py-0.5 rounded border border-amber-300 font-bold text-red-700">座號 | 漢字姓名 | 台羅拼音</code>（使用 <code class="font-bold">|</code>、Tab 鍵或多個空格分隔皆可自動解析）。</p>
+            </div>
+
+            <textarea id="rosterTextarea" rows="12" class="w-full rounded-2xl border-2 border-amber-300 focus:border-indigo-500 focus:outline-none p-4 font-mono font-bold text-sm sm:text-base text-slate-800 bg-slate-50 leading-relaxed" placeholder="01 | 王洛恩 | Ông Lo̍k-un"></textarea>
+
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="restoreDefaultRoster()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm transition cursor-pointer">
+                        恢復預設 30 人完整名單
+                    </button>
+                    <button onclick="confirmResetAll(true)" class="bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold px-3.5 py-2.5 rounded-xl text-xs sm:text-sm transition cursor-pointer">
+                        重置抽籤進度
+                    </button>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="toggleRosterModal(false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition cursor-pointer">
+                        取消
+                    </button>
+                    <button onclick="saveCustomRoster()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-5 py-2.5 rounded-xl text-xs sm:text-sm shadow-md transition cursor-pointer">
+                        💾 儲存並套用名單
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂提示與確認對話框 (取代 alert / confirm) -->
+    <div id="customDialog" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-4 border-amber-400 text-center space-y-4">
+            <div id="dialogIcon" class="text-5xl">🎉</div>
+            <h3 id="dialogTitle" class="text-xl font-black text-slate-800">提示訊息</h3>
+            <p id="dialogMessage" class="text-slate-600 font-medium text-base leading-relaxed"></p>
+            <div id="dialogButtons" class="flex justify-center gap-3 pt-2"></div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 完整 30 位學生預設名單（座號、漢字姓名、台羅拼音）
+        // ==========================================
+        const DEFAULT_STUDENTS = [
+            { seat: "01", hanzi: "王洛恩", tailo: "Ông Lo̍k-un" },
+            { seat: "02", hanzi: "王翊恩", tailo: "Ông Ik-un" },
+            { seat: "03", hanzi: "朱育睿", tailo: "Tsu Io̍k-juē" },
+            { seat: "04", hanzi: "朱建穎", tailo: "Tsu Kiàn-íng" },
+            { seat: "05", hanzi: "呂維恩", tailo: "Lū Uî-un" },
+            { seat: "06", hanzi: "李副威", tailo: "Lí Hù-ui" },
+            { seat: "07", hanzi: "林韋丞", tailo: "Lîm Uí-sîng" },
+            { seat: "08", hanzi: "林善宇", tailo: "Lîm Siān-ú" },
+            { seat: "09", hanzi: "張育彬", tailo: "Tionn Io̍k-pin" },
+            { seat: "10", hanzi: "張珺捷", tailo: "Tiunn Kūn-tsia̍t" },
+            { seat: "11", hanzi: "張睿展", tailo: "Tiunn Juē-tián" },
+            { seat: "12", hanzi: "陳立倫", tailo: "Tân Li̍p-lûn" },
+            { seat: "13", hanzi: "陳品均", tailo: "Tân Phín-kun" },
+            { seat: "14", hanzi: "陳暐恩", tailo: "Tân Uí-un" },
+            { seat: "15", hanzi: "謝文豪", tailo: "Siā Bûn-hô" },
+            { seat: "16", hanzi: "謝宸熄", tailo: "Tsiā Sîn-un" },
+            { seat: "17", hanzi: "王子蕾", tailo: "Ông Tsí-luí" },
+            { seat: "18", hanzi: "王柔云", tailo: "Ông Jiû-ûn" },
+            { seat: "19", hanzi: "田馨蕾", tailo: "Tiân Hing-luí" },
+            { seat: "20", hanzi: "成宇絮", tailo: "Tshiânn Ú-kiat" },
+            { seat: "21", hanzi: "朱育甄", tailo: "Tsu Io̍k-tsin" },
+            { seat: "22", hanzi: "吳采璇", tailo: "Gôo Tshái-suân" },
+            { seat: "23", hanzi: "吳柚萱", tailo: "Ngôo Iū-suan" },
+            { seat: "24", hanzi: "洪子淇", tailo: "Âng Tsí-kî" },
+            { seat: "25", hanzi: "陳俐縈", tailo: "Tân Lī-îng" },
+            { seat: "26", hanzi: "陳鈴欣", tailo: "Tân Lîng-him" },
+            { seat: "27", hanzi: "劉芷妍", tailo: "Lâu Tsí-him" },
+            { seat: "28", hanzi: "薛丞芸", tailo: "Sih Sîng-ûn" },
+            { seat: "29", hanzi: "簡芷萱", tailo: "Kán Tsí-suan" },
+            { seat: "30", hanzi: "簡珈恩", tailo: "Kán Ka-un" }
+        ];
+
+        // ==========================================
+        // 2. 台羅音節聲調與音韻解析資料庫
+        //    支援 1~8 調識別、五度標音座標、鼻化音與入聲韻尾檢測
+        // ==========================================
+        const TONE_DEFINITIONS = {
+            1: {
+                num: 1,
+                name: "第1調 陰平",
+                chao: "˦˦ (44 高平)",
+                badgeClass: "bg-sky-100 text-sky-900 border-sky-300",
+                strokeColor: "#0284c7",
+                // SVG 座標 (x: 10~90, y: 10(高5)~50(低1))
+                svgPath: "M 15 16 L 85 16",
+                isChecked: false
+            },
+            2: {
+                num: 2,
+                name: "第2調 陰上",
+                chao: "˥˧ (53 高降)",
+                badgeClass: "bg-rose-100 text-rose-900 border-rose-300",
+                strokeColor: "#e11d48",
+                svgPath: "M 15 12 L 85 34",
+                isChecked: false
+            },
+            3: {
+                num: 3,
+                name: "第3調 陰去",
+                chao: "˨˩ (21 低降)",
+                badgeClass: "bg-purple-100 text-purple-900 border-purple-300",
+                strokeColor: "#7e22ce",
+                svgPath: "M 15 36 L 85 48",
+                isChecked: false
+            },
+            4: {
+                num: 4,
+                name: "第4調 陰入",
+                chao: "˧˨ʔ (32 中短促)",
+                badgeClass: "bg-teal-100 text-teal-900 border-teal-300",
+                strokeColor: "#0d9488",
+                svgPath: "M 28 30 L 62 36",
+                isChecked: true
+            },
+            5: {
+                num: 5,
+                name: "第5調 陽平",
+                chao: "˨˦ (24 低緩升)",
+                badgeClass: "bg-emerald-100 text-emerald-900 border-emerald-300",
+                strokeColor: "#059669",
+                svgPath: "M 15 44 Q 50 42 85 20",
+                isChecked: false
+            },
+            7: {
+                num: 7,
+                name: "第7調 陽去",
+                chao: "˧˧ (33 中平)",
+                badgeClass: "bg-amber-100 text-amber-900 border-amber-300",
+                strokeColor: "#d97706",
+                svgPath: "M 15 30 L 85 30",
+                isChecked: false
+            },
+            8: {
+                num: 8,
+                name: "第8調 陽入",
+                chao: "˦ʔ (4 高短促)",
+                badgeClass: "bg-indigo-100 text-indigo-900 border-indigo-300",
+                strokeColor: "#4f46e5",
+                svgPath: "M 28 18 L 62 18",
+                isChecked: true
+            }
+        };
+
+        // 常見台羅單音節轉寫對照表（僅供原生台語語音引擎缺失時，提供台語近似音節提示，絕不使用華語漢字姓名）
+        const TAILO_APPROX_PHONETIC = {
+            "ông": "ong", "tsu": "tsu", "lū": "lu", "lí": "li", "lîm": "lim",
+            "tionn": "tiong", "tiunn": "tiu", "tân": "tan", "siā": "sia", "tsiā": "tsia",
+            "tiân": "tian", "tshiânn": "tshia", "gôo": "goo", "ngôo": "ngoo", "âng": "ang",
+            "lâu": "lau", "sih": "sih", "kán": "kan",
+            "lo̍k": "lok", "un": "un", "ik": "ik", "io̍k": "iok", "juē": "jue",
+            "kiàn": "kian", "íng": "ing", "uî": "ui", "hù": "hu", "ui": "ui",
+            "uí": "ui", "sîng": "sing", "siān": "sian", "ú": "u", "pin": "pin",
+            "kūn": "kun", "tsia̍t": "tsiat", "tián": "tian", "li̍p": "lip", "lûn": "lun",
+            "phín": "phin", "kun": "kun", "bûn": "bun", "hô": "ho", "sîn": "sin",
+            "tsí": "tsi", "luí": "lui", "jiû": "jiu", "ûn": "un", "hing": "hing",
+            "kiat": "kiat", "tsin": "tsin", "tshái": "tshai", "suân": "suan", "iū": "iu",
+            "suan": "suan", "kî": "ki", "lī": "li", "îng": "ing", "lîng": "ling",
+            "him": "him", "ka": "ka"
+        };
+
+        // ==========================================
+        // 3. 應用程式全域狀態變數
+        // ==========================================
+        let allStudents = [...DEFAULT_STUDENTS];
+        let remainingStudents = [...DEFAULT_STUDENTS];
+        let drawnHistory = [];
+        let currentRecord = null;
+        let isSpinning = false;
+        let isChallengeMode = true;
+        let soundEnabled = true;
+        let autoSpeakEnabled = true;
+        let audioCtx = null;
+
+        // ==========================================
+        // 4. 頁面初始化與跑馬燈燈泡建置
+        // ==========================================
+        function initBulbs() {
+            const topContainer = document.getElementById('topBulbs');
+            const bottomContainer = document.getElementById('bottomBulbs');
+            if (!topContainer || !bottomContainer) return;
+
+            let topHTML = '';
+            let bottomHTML = '';
+            for (let i = 0; i < 14; i++) {
+                const cls = i % 2 === 0 ? 'bulb-even' : 'bulb-odd';
+                topHTML += `<span class="bulb-dot w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full ${cls} border border-amber-900/40"></span>`;
+                bottomHTML += `<span class="bulb-dot w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full ${cls} border border-amber-900/40"></span>`;
+            }
+            topContainer.innerHTML = topHTML;
+            bottomContainer.innerHTML = bottomHTML;
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initBulbs();
+            loadSavedState();
+            updateStatsUI();
+            renderHistoryGrid();
+            initSpeechVoices();
+        });
+
+        // 五度標音聲調共振峰音節合成器 (1~8調精準調值輪廓 + 母音共振峰模擬，純粹發出台羅音調與音節感，絕無華語)
+        function playTailoSyllableSynth(syllableObj, startTimeOffset = 0, durationScale = 1.0) {
+            if (!soundEnabled) return;
+            ensureAudioContext();
+            if (!audioCtx) return;
+
+            const toneNum = syllableObj.toneNum || 1;
+            const rawText = (syllableObj.text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+            const now = audioCtx.currentTime + startTimeOffset;
+            const baseDur = (toneNum === 4 || toneNum === 8) ? 0.16 : 0.36;
+            const dur = baseDur * durationScale;
+
+            // 主聲帶基頻振盪器
+            const osc = audioCtx.createOscillator();
+            // 泛音振盪器（模擬人聲溫暖共鳴）
+            const harmonicOsc = audioCtx.createOscillator();
+            // 母音共振峰濾波器（依據台羅主要母音 a/e/i/o/u 調整頻率）
+            const formantFilter = audioCtx.createBiquadFilter();
+            const gain = audioCtx.createGain();
+            const harmonicGain = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            harmonicOsc.type = 'sine';
+
+            // 根據台羅母音設定近似共振峰頻率，使合成音具有自然台羅音節聽感
+            let formantFreq = 750;
+            if (rawText.includes('i')) formantFreq = 1850;
+            else if (rawText.includes('e')) formantFreq = 1450;
+            else if (rawText.includes('u')) formantFreq = 480;
+            else if (rawText.includes('o')) formantFreq = 620;
+            else if (rawText.includes('a')) formantFreq = 980;
+
+            formantFilter.type = 'bandpass';
+            formantFilter.frequency.setValueAtTime(formantFreq, now);
+            formantFilter.Q.setValueAtTime(2.2, now);
+
+            // 五度標音聲調調值走勢 (1~8調)
+            const setPitchContour = (targetOsc, multiplier = 1) => {
+                switch (toneNum) {
+                    case 1: // 44 高平
+                        targetOsc.frequency.setValueAtTime(340 * multiplier, now);
+                        targetOsc.frequency.linearRampToValueAtTime(340 * multiplier, now + dur);
+                        break;
+                    case 2: // 53 高降
+                        targetOsc.frequency.setValueAtTime(405 * multiplier, now);
+                        targetOsc.frequency.exponentialRampToValueAtTime(260 * multiplier, now + dur);
+                        break;
+                    case 3: // 21 低降
+                        targetOsc.frequency.setValueAtTime(235 * multiplier, now);
+                        targetOsc.frequency.exponentialRampToValueAtTime(182 * multiplier, now + dur);
+                        break;
+                    case 4: // 32ʔ 中短入
+                        targetOsc.frequency.setValueAtTime(278 * multiplier, now);
+                        targetOsc.frequency.linearRampToValueAtTime(238 * multiplier, now + dur);
+                        break;
+                    case 5: // 24 低緩升
+                        targetOsc.frequency.setValueAtTime(222 * multiplier, now);
+                        targetOsc.frequency.exponentialRampToValueAtTime(350 * multiplier, now + dur);
+                        break;
+                    case 7: // 33 中平
+                        targetOsc.frequency.setValueAtTime(277 * multiplier, now);
+                        targetOsc.frequency.linearRampToValueAtTime(277 * multiplier, now + dur);
+                        break;
+                    case 8: // 4ʔ 高短入
+                        targetOsc.frequency.setValueAtTime(360 * multiplier, now);
+                        targetOsc.frequency.linearRampToValueAtTime(342 * multiplier, now + dur);
+                        break;
+                    default:
+                        targetOsc.frequency.setValueAtTime(290 * multiplier, now);
+                }
+            };
+
+            setPitchContour(osc, 1);
+            setPitchContour(harmonicOsc, 2);
+
+            // 包絡線控制（入聲調收尾更短促）
+            const releaseTime = (toneNum === 4 || toneNum === 8) ? 0.025 : 0.06;
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.24, now + 0.025);
+            gain.gain.setValueAtTime(0.21, Math.max(now + 0.03, now + dur - releaseTime));
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+            harmonicGain.gain.setValueAtTime(0.07, now);
+
+            osc.connect(gain);
+            harmonicOsc.connect(formantFilter);
+            formantFilter.connect(harmonicGain);
+            harmonicGain.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            harmonicOsc.start(now);
+            osc.stop(now + dur + 0.02);
+            harmonicOsc.stop(now + dur + 0.02);
+        }
+
+        // 相容舊呼叫：單純播放某調號的音高走勢
+        function playTonePitchContour(toneNum) {
+            playTailoSyllableSynth({ toneNum, text: 'a' }, 0, 1.0);
+        }
+
+        function setBulbsSpeed(fast) {
+            const dots = document.querySelectorAll('.bulb-dot');
+            dots.forEach((dot, idx) => {
+                dot.classList.remove('bulb-even', 'bulb-odd', 'bulb-fast-even', 'bulb-fast-odd');
+                if (fast) {
+                    dot.classList.add(idx % 2 === 0 ? 'bulb-fast-even' : 'bulb-fast-odd');
+                } else {
+                    dot.classList.add(idx % 2 === 0 ? 'bulb-even' : 'bulb-odd');
+                }
+            });
+        }
+
+        // 本地儲存讀取
+        function loadSavedState() {
+            try {
+                const savedAll = localStorage.getItem('tailo_v2_all');
+                const savedHistory = localStorage.getItem('tailo_v2_history');
+                const savedMode = localStorage.getItem('tailo_v2_challenge_mode');
+
+                if (savedMode !== null) {
+                    isChallengeMode = savedMode === 'true';
+                    updateModeUI();
+                }
+
+                if (savedAll) {
+                    const parsedAll = JSON.parse(savedAll);
+                    if (Array.isArray(parsedAll) && parsedAll.length > 0) {
+                        allStudents = parsedAll;
+                    }
+                }
+                if (savedHistory) {
+                    const parsedHist = JSON.parse(savedHistory);
+                    if (Array.isArray(parsedHist)) {
+                        drawnHistory = parsedHist;
+                    }
+                }
+
+                const drawnKeys = new Set(drawnHistory.map(h => `${h.student.seat}_${h.student.tailo}`));
+                remainingStudents = allStudents.filter(s => !drawnKeys.has(`${s.seat}_${s.tailo}`));
+
+                if (drawnHistory.length > 0) {
+                    const lastRec = drawnHistory[drawnHistory.length - 1];
+                    renderSelectedStudent(lastRec, false);
+                }
+            } catch (e) {
+                console.warn('讀取進度失敗，使用預設名單', e);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem('tailo_v2_all', JSON.stringify(allStudents));
+                localStorage.setItem('tailo_v2_history', JSON.stringify(drawnHistory));
+                localStorage.setItem('tailo_v2_challenge_mode', String(isChallengeMode));
+            } catch (e) {
+                console.warn('儲存狀態失敗', e);
+            }
+        }
+
+        // ==========================================
+        // 5. 課堂互動模式切換（挑戰認讀模式 vs 完整顯示模式）
+        // ==========================================
+        function toggleDisplayMode() {
+            isChallengeMode = !isChallengeMode;
+            updateModeUI();
+            saveState();
+
+            // 若畫面上已有抽中的學生，即時反應模式切換
+            if (currentRecord) {
+                if (!isChallengeMode) {
+                    currentRecord.revealed = true;
+                    saveState();
+                }
+                renderSelectedStudent(currentRecord, false);
+                renderHistoryGrid();
+            }
+        }
+
+        function updateModeUI() {
+            const btn = document.getElementById('btnModeToggle');
+            const icon = document.getElementById('modeIcon');
+            const label = document.getElementById('modeLabel');
+            const idleDesc = document.getElementById('idleModeDesc');
+
+            if (isChallengeMode) {
+                icon.textContent = '🎯';
+                label.textContent = '挑戰認讀模式';
+                btn.classList.remove('bg-emerald-800', 'border-emerald-400');
+                btn.classList.add('bg-indigo-900/90', 'border-indigo-400/50');
+                if (idleDesc) {
+                    idleDesc.textContent = '挑戰認讀模式（先看台羅猜同學，再按揭曉座號與漢字）';
+                }
+            } else {
+                icon.textContent = '📖';
+                label.textContent = '完整顯示模式';
+                btn.classList.remove('bg-indigo-900/90', 'border-indigo-400/50');
+                btn.classList.add('bg-emerald-800', 'border-emerald-400');
+                if (idleDesc) {
+                    idleDesc.textContent = '完整顯示模式（抽中同時顯示座號、台羅與漢字姓名）';
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. Web Audio API 合成拉霸音效與五度標音音高曲線
+        // ==========================================
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // 滾輪滴答聲
+        function playTickSound(progressRatio = 0.5) {
+            if (!soundEnabled) return;
+            ensureAudioContext();
+            if (!audioCtx) return;
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            const freq = 480 + (1 - progressRatio) * 320;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(160, audioCtx.currentTime + 0.04);
+
+            gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.045);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.05);
+        }
+
+        // 單軸停輪清脆機械鎖定聲
+        function playReelStopSound(reelIdx) {
+            if (!soundEnabled) return;
+            ensureAudioContext();
+            if (!audioCtx) return;
+
+            const baseFreqs = [330, 392, 494];
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(baseFreqs[reelIdx] || 440, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime((baseFreqs[reelIdx] || 440) * 1.25, audioCtx.currentTime + 0.09);
+
+            gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.11);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.12);
+        }
+
+        // 中獎歡慶音效
+        function playWinFanfare() {
+            if (!soundEnabled) return;
+            ensureAudioContext();
+            if (!audioCtx) return;
+
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                const t = audioCtx.currentTime + idx * 0.075;
+                osc.frequency.setValueAtTime(freq, t);
+
+                gain.gain.setValueAtTime(0.001, t);
+                gain.gain.linearRampToValueAtTime(0.22, t + 0.025);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(t);
+                osc.stop(t + 0.45);
+            });
+        }
+
+        // 揭曉漢字音效
+        function playRevealChime() {
+            if (!soundEnabled) return;
+            ensureAudioContext();
+            if (!audioCtx) return;
+
+            [587.33, 880].forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                const t = audioCtx.currentTime + i * 0.09;
+                osc.frequency.setValueAtTime(freq, t);
+                gain.gain.setValueAtTime(0.2, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(t);
+                osc.stop(t + 0.36);
+            });
+        }
+
+        // 五度標音聲調音高曲線合成器 (1~8調精準調值輪廓)
+        function playTonePitchContour(toneNum) {
+            if (!soundEnabled) return;
+            ensureAudioContext();
+            if (!audioCtx) return;
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            const now = audioCtx.currentTime;
+            const dur = (toneNum === 4 || toneNum === 8) ? 0.16 : 0.36;
+
+            // 五度頻率基準：1度=196Hz, 2度=233Hz, 3度=277Hz, 4度=330Hz, 5度=392Hz
+            switch (toneNum) {
+                case 1: // 44 高平
+                    osc.frequency.setValueAtTime(340, now);
+                    osc.frequency.linearRampToValueAtTime(340, now + dur);
+                    break;
+                case 2: // 53 高降
+                    osc.frequency.setValueAtTime(400, now);
+                    osc.frequency.exponentialRampToValueAtTime(265, now + dur);
+                    break;
+                case 3: // 21 低降
+                    osc.frequency.setValueAtTime(235, now);
+                    osc.frequency.exponentialRampToValueAtTime(185, now + dur);
+                    break;
+                case 4: // 32ʔ 中短入
+                    osc.frequency.setValueAtTime(277, now);
+                    osc.frequency.linearRampToValueAtTime(240, now + dur);
+                    break;
+                case 5: // 24 低緩升
+                    osc.frequency.setValueAtTime(225, now);
+                    osc.frequency.exponentialRampToValueAtTime(345, now + dur);
+                    break;
+                case 7: // 33 中平
+                    osc.frequency.setValueAtTime(277, now);
+                    osc.frequency.linearRampToValueAtTime(277, now + dur);
+                    break;
+                case 8: // 4ʔ 高短入
+                    osc.frequency.setValueAtTime(355, now);
+                    osc.frequency.linearRampToValueAtTime(340, now + dur);
+                    break;
+                default:
+                    osc.frequency.setValueAtTime(290, now);
+            }
+
+            gain.gain.setValueAtTime(0.01, now);
+            gain.gain.linearRampToValueAtTime(0.22, now + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+        }
+
+        // ==========================================
+        // 7. 三軸同步拉霸機抽籤邏輯 (保證全班不重複)
+        // ==========================================
+        function splitTailoToThreeReels(tailoFull) {
+            // 例如 "Ông Lo̍k-un" -> ["Ông", "Lo̍k", "un"]
+            const spaceParts = tailoFull.trim().split(/\s+/);
+            const surname = spaceParts[0] || "";
+            const givenRaw = spaceParts.slice(1).join("-");
+            const givenParts = givenRaw.split("-").filter(Boolean);
+
+            return [
+                surname,
+                givenParts[0] || "—",
+                givenParts[1] || (givenParts.length > 2 ? givenParts.slice(1).join("-") : "—")
+            ];
+        }
+
+        function startSpin() {
+            if (isSpinning) return;
+
+            if (remainingStudents.length === 0) {
+                showDialog(
+                    '🎊',
+                    '全班皆已點名完成！',
+                    `全班 ${allStudents.length} 位同學都已經抽完囉！是否要清空紀錄，重新開始新一輪點名？`,
+                    [
+                        { text: '稍後再說', class: 'bg-slate-200 text-slate-700', onClick: closeDialog },
+                        { text: '🔄 立即重新一輪', class: 'bg-emerald-600 text-white', onClick: () => { closeDialog(); resetAllProgress(); } }
+                    ]
+                );
+                return;
+            }
+
+            ensureAudioContext();
+            isSpinning = true;
+            setBulbsSpeed(true);
+
+            // 鎖定按鈕
+            const btnSpin = document.getElementById('btnSpin');
+            const btnSpinText = document.getElementById('btnSpinText');
+            btnSpin.disabled = true;
+            btnSpin.classList.add('opacity-75', 'cursor-not-allowed');
+            btnSpinText.textContent = '三軸滾動中...';
+            document.getElementById('machineStatusBanner').textContent = '🎰 命運滾輪轉動中... 誰是下一位幸運同學？';
+
+            // 拉桿動畫
+            const lever = document.getElementById('leverStick');
+            if (lever) {
+                lever.classList.add('lever-pulled');
+                setTimeout(() => lever.classList.remove('lever-pulled'), 400);
+            }
+
+            // 從尚未被抽中的待抽池隨機選出得主（保證絕不重複）
+            const winnerIdx = Math.floor(Math.random() * remainingStudents.length);
+            const winnerStudent = remainingStudents[winnerIdx];
+            const targetReels = splitTailoToThreeReels(winnerStudent.tailo);
+
+            // 準備三軸的視覺滾動音節庫
+            const reelPools = [[], [], []];
+            allStudents.forEach(s => {
+                const parts = splitTailoToThreeReels(s.tailo);
+                reelPools[0].push(parts[0]);
+                reelPools[1].push(parts[1]);
+                reelPools[2].push(parts[2]);
+            });
+
+            // 重置滾輪顏色
+            for (let r = 0; r < 3; r++) {
+                const el = document.getElementById(`reel${r}Curr`);
+                el.classList.remove('text-red-600', 'animate-reveal');
+                el.classList.add('text-slate-900');
+            }
+
+            // 三軸依序停輪設定：第1軸 22步停、第2軸 29步停、第3軸 36步停
+            const stopSteps = [22, 29, 36];
+            let step = 0;
+
+            function tickReels() {
+                step++;
+                const maxStep = stopSteps[2];
+                const progress = step / maxStep;
+
+                for (let r = 0; r < 3; r++) {
+                    if (step <= stopSteps[r]) {
+                        const currEl = document.getElementById(`reel${r}Curr`);
+                        const prevEl = document.getElementById(`reel${r}Prev`);
+                        const nextEl = document.getElementById(`reel${r}Next`);
+                        const pool = reelPools[r];
+
+                        if (step === stopSteps[r]) {
+                            // 該軸精準停在目標音節
+                            currEl.textContent = targetReels[r];
+                            currEl.classList.remove('text-slate-900');
+                            currEl.classList.add('text-red-600', 'animate-reveal');
+                            prevEl.textContent = pool[Math.floor(Math.random() * pool.length)];
+                            nextEl.textContent = pool[Math.floor(Math.random() * pool.length)];
+                            playReelStopSound(r);
+                        } else {
+                            currEl.textContent = pool[Math.floor(Math.random() * pool.length)];
+                            prevEl.textContent = pool[Math.floor(Math.random() * pool.length)];
+                            nextEl.textContent = pool[Math.floor(Math.random() * pool.length)];
+                        }
+                    }
+                }
+
+                if (step < stopSteps[0]) {
+                    playTickSound(progress);
+                }
+
+                if (step < maxStep) {
+                    const delay = 42 + Math.pow(progress, 2.3) * 165;
+                    setTimeout(tickReels, delay);
+                } else {
+                    finishSpin(winnerStudent, winnerIdx);
+                }
+            }
+
+            tickReels();
+        }
+
+        function finishSpin(winnerStudent, winnerIdx) {
+            isSpinning = false;
+            setBulbsSpeed(false);
+
+            // 從待抽池移除並加入已抽紀錄
+            remainingStudents.splice(winnerIdx, 1);
+            const orderNum = drawnHistory.length + 1;
+            const newRecord = {
+                student: winnerStudent,
+                order: orderNum,
+                revealed: !isChallengeMode // 若非挑戰模式，直接設為已揭曉
+            };
+            drawnHistory.push(newRecord);
+            saveState();
+
+            // 恢復按鈕
+            const btnSpin = document.getElementById('btnSpin');
+            const btnSpinText = document.getElementById('btnSpinText');
+            btnSpin.disabled = false;
+            btnSpin.classList.remove('opacity-75', 'cursor-not-allowed');
+            btnSpinText.textContent = remainingStudents.length > 0 ? '拉霸抽籤 (Space)' : '全班已點名完畢！';
+
+            document.getElementById('machineStatusBanner').textContent = isChallengeMode
+                ? `🎯 第 ${orderNum} 位抽出！請先挑戰念出台羅，再按「揭曉」`
+                : `🎉 第 ${orderNum} 位點名：${winnerStudent.seat} 號 ${winnerStudent.hanzi}！`;
+
+            playWinFanfare();
+            triggerConfetti();
+
+            updateStatsUI();
+            renderHistoryGrid();
+            renderSelectedStudent(newRecord, autoSpeakEnabled);
+        }
+
+        function triggerConfetti() {
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 70,
+                    spread: 70,
+                    origin: { y: 0.55 },
+                    colors: ['#dc2626', '#f59e0b', '#10b981', '#312e81']
+                });
+            }
+        }
+
+        // 揭曉座號與漢字（挑戰認讀模式核心互動）
+        function revealStudentIdentity() {
+            if (!currentRecord || currentRecord.revealed) return;
+            currentRecord.revealed = true;
+            saveState();
+            playRevealChime();
+            renderSelectedStudent(currentRecord, false);
+            renderHistoryGrid();
+            document.getElementById('machineStatusBanner').textContent =
+                `✨ 答案揭曉：${currentRecord.student.seat} 號 ${currentRecord.student.hanzi}（${currentRecord.student.tailo}）`;
+        }
+
+        // ==========================================
+        // 8. 台羅音節聲調解析與五度標音視覺渲染
+        // ==========================================
+        function analyzeTailoSyllable(rawSyllable) {
+            const clean = rawSyllable.trim();
+            const nfd = clean.normalize('NFD');
+            const lowerBase = nfd.replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+            // 1. 判斷聲調 (1~8)
+            let toneNum = 1;
+            if (nfd.includes('\u0301')) toneNum = 2;       // ´ acute
+            else if (nfd.includes('\u0300')) toneNum = 3;  // ` grave
+            else if (nfd.includes('\u0302')) toneNum = 5;  // ^ circumflex
+            else if (nfd.includes('\u0304')) toneNum = 7;  // ¯ macron
+            else if (nfd.includes('\u030d')) toneNum = 8;  // ̍ vertical line above
+            else {
+                toneNum = /[ptkh]$/.test(lowerBase) ? 4 : 1;
+            }
+
+            const toneInfo = TONE_DEFINITIONS[toneNum];
+
+            // 2. 檢測特殊音韻特徵（鼻化音 nn、入聲韻尾 -p/-t/-k/-h）
+            const tips = [];
+            if (lowerBase.includes('nn')) {
+                tips.push('👃 鼻化音 (-nn)：發音時氣流同時從鼻腔與口腔送出');
+            }
+            const checkedMatch = lowerBase.match(/([ptkh])$/);
+            if (checkedMatch) {
+                const ending = checkedMatch[1];
+                const endingMap = {
+                    'p': '雙唇閉合收尾 (-p)，短促有力不送氣',
+                    't': '舌尖抵上齒齦收尾 (-t)，短促有力不送氣',
+                    'k': '舌根抵軟顎收尾 (-k)，短促有力不送氣',
+                    'h': '喉塞音收尾 (-h)，聲帶突然緊閉短促收音'
+                };
+                tips.push(`⚡ 入聲韻尾：${endingMap[ending]}`);
+            }
+
+            const phoneticHint = TAILO_APPROX_PHONETIC[clean.toLowerCase()] || lowerBase;
+
+            return {
+                text: clean,
+                toneNum,
+                toneInfo,
+                tips,
+                phoneticHint
+            };
+        }
+
+        function parseStudentTailo(student) {
+            const parts = student.tailo.trim().split(/\s+/);
+            const syllables = [];
+
+            parts.forEach((part, partIdx) => {
+                const roleLabel = partIdx === 0 ? '姓氏' : (syllables.length === 1 ? '名字(一)' : '名字(二)');
+                const subParts = part.split('-').filter(Boolean);
+                subParts.forEach((syl, idx) => {
+                    const analyzed = analyzeTailoSyllable(syl);
+                    syllables.push({
+                        ...analyzed,
+                        roleLabel: partIdx === 0 ? '姓氏' : `名字(${idx + 1})`
+                    });
+                });
+            });
+
+            return syllables;
+        }
+
+        // 生成五度標音聲調 SVG 曲線圖
+        function buildToneSVG(toneInfo) {
+            return `
+                <svg viewBox="0 0 100 60" class="w-full h-11 overflow-visible">
+                    <!-- 五度參考虛線 (5度高 ~ 1度低) -->
+                    <line x1="10" y1="12" x2="90" y2="12" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3" />
+                    <line x1="10" y1="21" x2="90" y2="21" stroke="#e2e8f0" stroke-width="1" />
+                    <line x1="10" y1="30" x2="90" y2="30" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3" />
+                    <line x1="10" y1="39" x2="90" y2="39" stroke="#e2e8f0" stroke-width="1" />
+                    <line x1="10" y1="48" x2="90" y2="48" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3" />
+                    <!-- 右側五度標尺數字 -->
+                    <text x="93" y="15" font-size="8" fill="#94a3b8" font-weight="bold">5</text>
+                    <text x="93" y="33" font-size="8" fill="#94a3b8" font-weight="bold">3</text>
+                    <text x="93" y="51" font-size="8" fill="#94a3b8" font-weight="bold">1</text>
+                    <!-- 聲調調值走勢曲線 -->
+                    <path d="${toneInfo.svgPath}" fill="none" stroke="${toneInfo.strokeColor}" stroke-width="4.5" stroke-linecap="round" />
+                    ${toneInfo.isChecked ? `<circle cx="66" cy="${toneInfo.num === 8 ? 18 : 36}" r="3.5" fill="${toneInfo.strokeColor}" />` : ''}
+                </svg>
+            `;
+        }
+
+        // 渲染當前選中同學的舞台與右側拼讀輔助面板
+        function renderSelectedStudent(record, shouldSpeak = false) {
+            currentRecord = record;
+            const { student, order, revealed } = record;
+            const reels = splitTailoToThreeReels(student.tailo);
+
+            // 同步更新三軸滾輪顯示
+            for (let r = 0; r < 3; r++) {
+                document.getElementById(`reel${r}Curr`).textContent = reels[r];
+            }
+
+            // 切換舞台畫面
+            document.getElementById('stageIdleView').classList.add('hidden');
+            document.getElementById('stageWinnerView').classList.remove('hidden');
+            document.getElementById('stageTailoFull').textContent = student.tailo;
+
+            const challengeBox = document.getElementById('challengeMaskBox');
+            const revealedBox = document.getElementById('revealedIdentityBox');
+
+            if (isChallengeMode && !revealed) {
+                challengeBox.classList.remove('hidden');
+                revealedBox.classList.add('hidden');
+            } else {
+                challengeBox.classList.add('hidden');
+                revealedBox.classList.remove('hidden');
+                document.getElementById('stageSeatNo').textContent = student.seat;
+                document.getElementById('stageHanziName').textContent = student.hanzi;
+            }
+
+            // 更新右側拼讀輔助面板
+            document.getElementById('emptyPhonicsState').classList.add('hidden');
+            document.getElementById('activePhonicsState').classList.remove('hidden');
+            const orderBadge = document.getElementById('drawnOrderBadge');
+            orderBadge.classList.remove('hidden');
+            orderBadge.textContent = `第 ${order} 位點名`;
+
+            const syllables = parseStudentTailo(student);
+
+            // 渲染 3 張音節卡片 + 五度標音曲線
+            const cardsContainer = document.getElementById('syllableCardsContainer');
+            cardsContainer.innerHTML = syllables.map((syl, idx) => {
+                const roleBg = idx === 0 ? 'bg-red-700 text-white' : 'bg-indigo-800 text-white';
+                return `
+                    <button onclick="speakSingleSyllable(${idx})" class="bg-white hover:bg-amber-50 border-2 border-amber-300 hover:border-indigo-500 rounded-2xl p-2.5 shadow-sm hover:shadow active:scale-95 transition flex flex-col items-center cursor-pointer" title="點擊聽「${syl.text}」聲調音高與發音">
+                        <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${roleBg} mb-1">
+                            ${syl.roleLabel}
+                        </span>
+                        <div class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight my-0.5">
+                            ${syl.text}
+                        </div>
+                        <div class="w-full px-1">
+                            ${buildToneSVG(syl.toneInfo)}
+                        </div>
+                        <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md border ${syl.toneInfo.badgeClass} mt-1">
+                            ${syl.toneInfo.name}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+
+            // 渲染發音重點提示列表
+            const tipsList = document.getElementById('phonicsTipsList');
+            tipsList.innerHTML = syllables.map((syl, idx) => {
+                const extraTipsHTML = syl.tips.length > 0
+                    ? `<div class="mt-1 text-xs font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg">${syl.tips.join('；')}</div>`
+                    : '';
+                return `
+                    <div onclick="speakSingleSyllable(${idx})" class="bg-white p-2.5 rounded-xl border border-slate-200 hover:border-indigo-400 cursor-pointer transition">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="font-black text-base text-slate-900">${syl.text}</span>
+                                <span class="text-xs font-bold text-slate-500">調值：${syl.toneInfo.chao}</span>
+                            </div>
+                            <span class="text-xs font-black text-indigo-700">🔊 聽單字</span>
+                        </div>
+                        ${extraTipsHTML}
+                    </div>
+                `;
+            }).join('');
+
+            if (shouldSpeak) {
+                setTimeout(() => speakCurrentStudent('normal'), 360);
+            }
+        }
+
+        // ==========================================
+        // 9. 純台羅語音與五度標音聲調合成系統（嚴格禁止任何華語漢字朗讀）
+        // ==========================================
+        let nativeTaiwaneseVoice = null;
+        let hasNativeTaiwaneseVoice = false;
+
+        function initSpeechVoices() {
+            if (!('speechSynthesis' in window)) {
+                document.getElementById('voiceEngineStatus').textContent = '🎵 台羅五度聲調音高合成引擎就緒';
+                return;
+            }
+
+            function loadVoices() {
+                const voices = window.speechSynthesis.getVoices();
+                if (!voices || voices.length === 0) return;
+
+                // 僅尋找真正的台語/閩南語語音引擎 (nan-TW / nan / Taiwanese / Hokkien)
+                // 嚴格排除任何 zh-TW / zh-CN 華語語音引擎，避免唸出國語名字
+                const nanVoice = voices.find(v =>
+                    v.lang.toLowerCase().includes('nan') ||
+                    v.name.toLowerCase().includes('taiwanese') ||
+                    v.name.toLowerCase().includes('hokkien') ||
+                    v.name.includes('台語') ||
+                    v.name.includes('臺語') ||
+                    v.name.includes('閩南')
+                );
+
+                if (nanVoice) {
+                    nativeTaiwaneseVoice = nanVoice;
+                    hasNativeTaiwaneseVoice = true;
+                    document.getElementById('voiceEngineStatus').textContent = `✅ 原生台語語音 (${nanVoice.name})`;
+                } else {
+                    nativeTaiwaneseVoice = null;
+                    hasNativeTaiwaneseVoice = false;
+                    document.getElementById('voiceEngineStatus').textContent = `🎵 台羅五度聲調音高合成模式（已鎖定不讀華語）`;
+                }
+            }
+
+            loadVoices();
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        // 念出完整台羅姓名（僅發音台羅拼音與台語五度聲調，絕對不讀取 student.hanzi 華語姓名）
+        function speakCurrentStudent(mode = 'normal') {
+            if (!currentRecord) return;
+            const { student } = currentRecord;
+            const syllables = parseStudentTailo(student);
+
+            // 取消任何殘留的語音佇列
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+
+            // 1. 播放台羅各音節的五度標音聲調音高與共振峰合成音
+            const stepIntervalSec = mode === 'slow' ? 0.56 : 0.34;
+            const durationScale = mode === 'slow' ? 1.25 : 1.0;
+
+            syllables.forEach((syl, idx) => {
+                playTailoSyllableSynth(syl, idx * stepIntervalSec, durationScale);
+            });
+
+            // 2. 僅當系統確實安裝有「原生台語語音 (nan-TW)」時，才傳入純台羅拼音字串朗讀
+            // 若無原生台語引擎，絕不呼叫華語 zh-TW 語音引擎
+            if (hasNativeTaiwaneseVoice && nativeTaiwaneseVoice && 'speechSynthesis' in window) {
+                const tailoOnlyText = mode === 'slow'
+                    ? syllables.map(s => s.text).join(', ')
+                    : student.tailo;
+
+                const utterance = new SpeechSynthesisUtterance(tailoOnlyText);
+                utterance.voice = nativeTaiwaneseVoice;
+                utterance.lang = 'nan-TW';
+                utterance.rate = mode === 'slow' ? 0.65 : 0.90;
+                utterance.pitch = 1.0;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // 點擊單一音節卡片發音（僅發音該台羅音節聲調，絕不讀取華語漢字）
+        function speakSingleSyllable(syllableIndex) {
+            if (!currentRecord) return;
+            const syllables = parseStudentTailo(currentRecord.student);
+            const syl = syllables[syllableIndex];
+            if (!syl) return;
+
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+
+            // 播放該音節的五度標音聲調音高與母音共振峰合成音
+            playTailoSyllableSynth(syl, 0, 1.15);
+
+            // 僅當有原生台語語音引擎時，傳入該台羅單音節字串
+            if (hasNativeTaiwaneseVoice && nativeTaiwaneseVoice && 'speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(syl.text);
+                utterance.voice = nativeTaiwaneseVoice;
+                utterance.lang = 'nan-TW';
+                utterance.rate = 0.85;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // ==========================================
+        // 10. 統計與已點名紀錄區渲染
+        // ==========================================
+        function updateStatsUI() {
+            document.getElementById('statTotal').textContent = allStudents.length;
+            document.getElementById('statRemaining').textContent = remainingStudents.length;
+            document.getElementById('statDrawn').textContent = drawnHistory.length;
+            document.getElementById('historyCountBadge').textContent = `${drawnHistory.length} / ${allStudents.length} 人`;
+            const idleTotal = document.getElementById('idleTotalCount');
+            if (idleTotal) idleTotal.textContent = allStudents.length;
+        }
+
+        function renderHistoryGrid() {
+            const grid = document.getElementById('historyGrid');
+            const emptyMsg = document.getElementById('emptyHistoryMsg');
+
+            if (drawnHistory.length === 0) {
+                emptyMsg.classList.remove('hidden');
+                grid.innerHTML = '';
+                return;
+            }
+
+            emptyMsg.classList.add('hidden');
+            grid.innerHTML = drawnHistory.map((rec, idx) => {
+                const isSelected = currentRecord && currentRecord.order === rec.order;
+                const borderClass = isSelected
+                    ? 'ring-4 ring-red-500 bg-amber-50 border-red-400'
+                    : 'bg-white hover:bg-amber-50/70 border-amber-200';
+
+                // 若在挑戰認讀模式下尚未按「揭曉」，紀錄卡也保持神祕感，直到揭曉
+                const showIdentity = !isChallengeMode || rec.revealed;
+
+                return `
+                    <button onclick="selectFromHistory(${idx})" class="text-left p-3 rounded-2xl border-2 ${borderClass} shadow-sm hover:shadow transition-all flex flex-col justify-between group cursor-pointer">
+                        <div class="flex items-center justify-between w-full mb-1">
+                            <span class="text-[11px] font-black bg-red-700 text-white px-2 py-0.5 rounded-md">
+                                第${rec.order}位
+                            </span>
+                            <span class="text-[11px] font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
+                                ${showIdentity ? `${rec.student.seat}號 ${rec.student.hanzi}` : '❓ 未揭曉'}
+                            </span>
+                        </div>
+                        <div class="font-black text-base sm:text-lg text-slate-900 truncate w-full mt-0.5">
+                            ${rec.student.tailo}
+                        </div>
+                        <div class="text-[11px] text-slate-400 group-hover:text-indigo-600 font-bold mt-1 flex items-center justify-end">
+                            🔊 點擊重播
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectFromHistory(historyIndex) {
+            if (isSpinning) return;
+            const rec = drawnHistory[historyIndex];
+            if (!rec) return;
+
+            renderSelectedStudent(rec, true);
+            renderHistoryGrid();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==========================================
+        // 11. 三欄班級名單管理（座號 | 漢字姓名 | 台羅拼音）
+        // ==========================================
+        function formatStudentsToText(list) {
+            return list.map(s => `${s.seat} | ${s.hanzi} | ${s.tailo}`).join('\n');
+        }
+
+        function toggleRosterModal(show) {
+            const modal = document.getElementById('rosterModal');
+            if (show) {
+                document.getElementById('rosterTextarea').value = formatStudentsToText(allStudents);
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function restoreDefaultRoster() {
+            document.getElementById('rosterTextarea').value = formatStudentsToText(DEFAULT_STUDENTS);
+        }
+
+        function saveCustomRoster() {
+            const rawText = document.getElementById('rosterTextarea').value;
+            const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+            if (lines.length === 0) {
+                showDialog('⚠️', '名單不能為空', '請至少輸入一位學生的資料！', [
+                    { text: '我知道了', class: 'bg-amber-500 text-white', onClick: closeDialog }
+                ]);
+                return;
+            }
+
+            const parsedList = [];
+            lines.forEach((line, index) => {
+                // 支援 | 分隔、Tab 分隔、或兩格以上空白分隔
+                let parts = line.includes('|')
+                    ? line.split('|').map(p => p.trim()).filter(Boolean)
+                    : line.split(/\t+|\s{2,}/).map(p => p.trim()).filter(Boolean);
+
+                if (parts.length >= 3) {
+                    parsedList.push({
+                        seat: parts[0].padStart(2, '0'),
+                        hanzi: parts[1],
+                        tailo: parts.slice(2).join(' ')
+                    });
+                } else if (parts.length === 2) {
+                    // 若只有「漢字 | 台羅」兩欄，自動補座號
+                    parsedList.push({
+                        seat: String(index + 1).padStart(2, '0'),
+                        hanzi: parts[0],
+                        tailo: parts[1]
+                    });
+                } else {
+                    // 若僅輸入一欄台羅姓名
+                    parsedList.push({
+                        seat: String(index + 1).padStart(2, '0'),
+                        hanzi: '同學',
+                        tailo: parts[0]
+                    });
+                }
+            });
+
+            allStudents = parsedList;
+            drawnHistory = [];
+            remainingStudents = [...allStudents];
+            currentRecord = null;
+
+            saveState();
+            resetUIStateAfterClear();
+            toggleRosterModal(false);
+
+            showDialog('✅', '班級名單已更新！', `成功載入 ${allStudents.length} 位學生的「座號、漢字與台羅拼音」資料！`, [
+                { text: '開始點名', class: 'bg-emerald-600 text-white', onClick: closeDialog }
+            ]);
+        }
+
+        function confirmResetAll(fromModal = false) {
+            if (drawnHistory.length === 0 && !fromModal) {
+                showDialog('ℹ️', '目前尚未開始點名', '全班所有同學都還在待抽池中，直接按「拉霸抽籤」即可開始！', [
+                    { text: '好的', class: 'bg-amber-500 text-white', onClick: closeDialog }
+                ]);
+                return;
+            }
+
+            showDialog(
+                '🔄',
+                '確定要重新一輪點名嗎？',
+                '這將會清空目前的「已點名紀錄」，讓全班所有同學重新回到拉霸機待抽池中。',
+                [
+                    { text: '取消', class: 'bg-slate-200 text-slate-700', onClick: closeDialog },
+                    {
+                        text: '確定重置',
+                        class: 'bg-red-600 text-white',
+                        onClick: () => {
+                            closeDialog();
+                            if (fromModal) toggleRosterModal(false);
+                            resetAllProgress();
+                        }
+                    }
+                ]
+            );
+        }
+
+        function resetAllProgress() {
+            drawnHistory = [];
+            remainingStudents = [...allStudents];
+            currentRecord = null;
+            saveState();
+            resetUIStateAfterClear();
+        }
+
+        function resetUIStateAfterClear() {
+            updateStatsUI();
+            renderHistoryGrid();
+
+            const defaultWords = ['Tâi', 'lô', 'Miâ'];
+            for (let r = 0; r < 3; r++) {
+                document.getElementById(`reel${r}Prev`).textContent = '--';
+                const curr = document.getElementById(`reel${r}Curr`);
+                curr.textContent = defaultWords[r];
+                curr.classList.remove('text-red-600', 'animate-reveal');
+                curr.classList.add('text-slate-900');
+                document.getElementById(`reel${r}Next`).textContent = '--';
+            }
+
+            document.getElementById('machineStatusBanner').textContent = '✨ 按「拉霸抽籤」或空白鍵抽出下一位同學 ✨';
+            document.getElementById('btnSpinText').textContent = '拉霸抽籤 (Space)';
+
+            document.getElementById('stageIdleView').classList.remove('hidden');
+            document.getElementById('stageWinnerView').classList.add('hidden');
+
+            document.getElementById('emptyPhonicsState').classList.remove('hidden');
+            document.getElementById('activePhonicsState').classList.add('hidden');
+            document.getElementById('drawnOrderBadge').classList.add('hidden');
+        }
+
+        // 音效與自動朗讀開關
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundText').textContent = soundEnabled ? '音效開' : '靜音';
+        }
+
+        function toggleAutoSpeak() {
+            autoSpeakEnabled = !autoSpeakEnabled;
+            document.getElementById('autoSpeakIcon').textContent = autoSpeakEnabled ? '🗣️' : '🤐';
+            document.getElementById('autoSpeakText').textContent = autoSpeakEnabled ? '開' : '關';
+        }
+
+        // ==========================================
+        // 12. 自訂對話框與鍵盤快捷鍵
+        // ==========================================
+        function showDialog(icon, title, message, buttons) {
+            const dialog = document.getElementById('customDialog');
+            document.getElementById('dialogIcon').textContent = icon;
+            document.getElementById('dialogTitle').textContent = title;
+            document.getElementById('dialogMessage').textContent = message;
+
+            const btnContainer = document.getElementById('dialogButtons');
+            btnContainer.innerHTML = '';
+            buttons.forEach(btn => {
+                const el = document.createElement('button');
+                el.textContent = btn.text;
+                el.className = `${btn.class} font-black px-5 py-2.5 rounded-xl shadow hover:opacity-90 active:scale-95 transition cursor-pointer`;
+                el.onclick = btn.onClick;
+                btnContainer.appendChild(el);
+            });
+
+            dialog.classList.remove('hidden');
+            dialog.classList.add('flex');
+        }
+
+        function closeDialog() {
+            const dialog = document.getElementById('customDialog');
+            dialog.classList.add('hidden');
+            dialog.classList.remove('flex');
+        }
+
+        // 快捷鍵：Space 抽籤、Enter 揭曉座號漢字、R 重聽發音
+        document.addEventListener('keydown', (e) => {
+            const modalOpen = !document.getElementById('rosterModal').classList.contains('hidden');
+            const dialogOpen = !document.getElementById('customDialog').classList.contains('hidden');
+            if (modalOpen || dialogOpen) return;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                startSpin();
+            } else if (e.code === 'Enter') {
+                if (currentRecord && isChallengeMode && !currentRecord.revealed && !isSpinning) {
+                    e.preventDefault();
+                    revealStudentIdentity();
+                }
+            } else if (e.key === 'r' || e.key === 'R') {
+                if (currentRecord && !isSpinning) {
+                    speakCurrentStudent('normal');
+                }
+            }
+        });
+    </script>
+</body>
+</html>
